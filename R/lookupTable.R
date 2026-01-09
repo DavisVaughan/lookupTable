@@ -2,6 +2,7 @@
 #'
 #' @import dplyr
 #' @importFrom  data.table data.table
+#' @importFrom  stats median
 #' @import methods
 #' @slot table the look-up table with entries to be retrieved as prediction results
 #' @slot feature.con a vector of continuous feature names
@@ -71,10 +72,11 @@ setMethod('initialize', 'lookupTable', function(.Object, df.input, response, fea
   dots <- c(dots, features.cat.symbol)
   dt.key <- c(dt.key, features.cat)
 
-  df.input <- dplyr::summarise_(dplyr::group_by_(df.input, .dots=dots),
-                                paste(fill.method, '(', response, ')', sep=''))
-
-  colnames(df.input)[length(df.input)] <- 'lookup'
+  fill_fn <- if (fill.method == 'mean') mean else median
+  df.input <- dplyr::summarise(
+    dplyr::group_by(df.input, dplyr::pick(dplyr::all_of(dt.key))),
+    lookup = fill_fn(.data[[response]])
+  )
   dt.output <- data.table::data.table(df.input, key=dt.key)
 
   .Object@feature.boundaries <- feature.boundaries
